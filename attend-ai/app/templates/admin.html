@@ -1,0 +1,222 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-white text-gray-900">
+    <div class="max-w-3xl mx-auto p-6 space-y-8">
+      <a href="/" class="text-sm text-indigo-600">← Home</a>
+      <h1 class="text-2xl font-semibold mt-2">{{ title }}</h1>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">Create Class</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="adminId" class="border p-2 rounded" placeholder="Admin User ID" />
+          <input id="className" class="border p-2 rounded" placeholder="Class Name (e.g., CS101)" />
+          <input id="classCode" class="border p-2 rounded" placeholder="Class Code (unique)" />
+          <button id="createClassBtn" class="px-4 py-2 bg-indigo-600 text-white rounded">Create Class</button>
+        </div>
+        <p id="createClassMsg" class="text-sm mt-2"></p>
+      </section>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">Students</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="studentEmail" class="border p-2 rounded" placeholder="student@example.com" />
+          <input id="studentName" class="border p-2 rounded" placeholder="Full Name" />
+          <button id="createStudentBtn" class="px-4 py-2 bg-indigo-600 text-white rounded">Create Student</button>
+          <button id="listStudentsBtn" class="px-4 py-2 bg-gray-800 text-white rounded">List Students</button>
+        </div>
+        <pre id="studentsList" class="bg-gray-50 p-3 mt-3 rounded text-sm overflow-auto"></pre>
+      </section>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">Start Session</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="startClassCode" class="border p-2 rounded" placeholder="Class Code (e.g., CS101)" />
+          <input id="sessionCode" class="border p-2 rounded" placeholder="Session Code (e.g., ABC123)" />
+          <input id="subject" class="border p-2 rounded" placeholder="Subject (optional)" />
+          <button id="startSessionBtn" class="px-4 py-2 bg-emerald-600 text-white rounded">Start Session</button>
+        </div>
+        <p id="startSessionMsg" class="text-sm mt-2"></p>
+        <div class="mt-4">
+          <h3 class="font-semibold mb-2">Admin Camera (auto-identify)</h3>
+          <video id="adminVideo" autoplay playsinline class="w-80 h-60 bg-black rounded"></video>
+          <div class="flex gap-2 mt-2">
+            <button id="startAdminCam" class="px-3 py-2 bg-gray-800 text-white rounded">Start Camera</button>
+            <button id="stopAdminCam" class="px-3 py-2 bg-rose-600 text-white rounded" disabled>Stop</button>
+          </div>
+          <p id="adminCamMsg" class="text-sm mt-2 text-gray-700"></p>
+        </div>
+      </section>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">Stop Session</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="stopSessionCode" class="border p-2 rounded" placeholder="Session Code (e.g., ABC123)" />
+          <button id="stopSessionBtn" class="px-4 py-2 bg-rose-600 text-white rounded">Stop Session</button>
+        </div>
+        <p id="stopSessionMsg" class="text-sm mt-2"></p>
+      </section>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">List Active Sessions</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="filterClassCode" class="border p-2 rounded" placeholder="Filter by Class Code (optional)" />
+          <button id="listSessionsBtn" class="px-4 py-2 bg-gray-800 text-white rounded">Refresh</button>
+        </div>
+        <pre id="activeSessions" class="bg-gray-50 p-3 mt-3 rounded text-sm overflow-auto"></pre>
+      </section>
+
+      <section class="p-4 border rounded">
+        <h2 class="font-semibold mb-3">Class Attendance Summary</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <input id="summaryClassCode" class="border p-2 rounded" placeholder="Class Code (e.g., CS101)" />
+          <button id="loadSummaryBtn" class="px-4 py-2 bg-gray-800 text-white rounded">Load</button>
+        </div>
+        <pre id="classSummary" class="bg-gray-50 p-3 mt-3 rounded text-sm overflow-auto"></pre>
+      </section>
+    </div>
+
+    <script>
+      async function post(url, data) {
+        const params = new URLSearchParams();
+        Object.entries(data).forEach(([k, v]) => { if (v !== undefined && v !== null) params.append(k, v); });
+        const res = await fetch(url + '?' + params.toString(), { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || JSON.stringify(json));
+        return json;
+      }
+
+      document.getElementById('createClassBtn').onclick = async () => {
+        const created_by_user_id = document.getElementById('adminId').value;
+        const name = document.getElementById('className').value;
+        const code = document.getElementById('classCode').value;
+        const msg = document.getElementById('createClassMsg');
+        msg.textContent = '...';
+        try {
+          const r = await post('/admin/classes', { name, code, created_by_user_id });
+          msg.textContent = 'Created class id ' + r.id;
+        } catch (e) { msg.textContent = e.message; }
+      };
+
+      document.getElementById('startSessionBtn').onclick = async () => {
+        const class_code = document.getElementById('startClassCode').value;
+        const code = document.getElementById('sessionCode').value;
+        const subject = document.getElementById('subject').value;
+        const msg = document.getElementById('startSessionMsg');
+        msg.textContent = '...';
+        try {
+          const r = await post('/admin/sessions/start', { class_code, code, subject });
+          msg.textContent = 'Started session id ' + r.id;
+        } catch (e) { msg.textContent = e.message; }
+      };
+
+      // Admin camera streaming to auto-identify endpoint
+      const adminVideo = document.getElementById('adminVideo');
+      let adminStream = null;
+      let adminLoop = null;
+      async function captureAdminBlob() {
+        const canvas = document.createElement('canvas');
+        canvas.width = adminVideo.videoWidth || 640;
+        canvas.height = adminVideo.videoHeight || 480;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(adminVideo, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+        return blob;
+      }
+      async function sendFrame() {
+        const msg = document.getElementById('adminCamMsg');
+        try {
+          const code = document.getElementById('sessionCode').value;
+          if (!code) { msg.textContent = 'Enter Session Code to auto-identify'; return; }
+          const blob = await captureAdminBlob();
+          const fd = new FormData();
+          fd.append('code', code);
+          fd.append('file', new File([blob], 'frame.jpg', { type: 'image/jpeg' }));
+          const headers = {};
+          const adminKey = localStorage.getItem('ADMIN_KEY') || '';
+          if (adminKey) headers['X-Admin-Key'] = adminKey;
+          const res = await fetch('/face/auto-identify-and-mark', { method: 'POST', body: fd, headers });
+          const json = await res.json();
+          if (res.ok) {
+            msg.textContent = `Marked user ${json.user_id} (sim=${(json.similarity || 0).toFixed(2)})`;
+          } else {
+            msg.textContent = json.detail || 'No match';
+          }
+        } catch (e) {
+          document.getElementById('adminCamMsg').textContent = e.message;
+        }
+      }
+      document.getElementById('startAdminCam').onclick = async () => {
+        const msg = document.getElementById('adminCamMsg');
+        msg.textContent = 'Starting camera...';
+        try {
+          adminStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          adminVideo.srcObject = adminStream;
+          await new Promise(res => {
+            if (adminVideo.readyState >= 2) return res();
+            adminVideo.onloadedmetadata = () => res();
+          });
+          adminVideo.play();
+          document.getElementById('startAdminCam').disabled = true;
+          document.getElementById('stopAdminCam').disabled = false;
+          // send a frame every 2 seconds
+          adminLoop = setInterval(sendFrame, 2000);
+          msg.textContent = 'Camera started. Auto-identifying...';
+        } catch (e) {
+          msg.textContent = 'Camera error: ' + e.message;
+        }
+      };
+      document.getElementById('stopAdminCam').onclick = async () => {
+        const msg = document.getElementById('adminCamMsg');
+        if (adminLoop) { clearInterval(adminLoop); adminLoop = null; }
+        if (adminStream) { adminStream.getTracks().forEach(t => t.stop()); adminStream = null; }
+        document.getElementById('startAdminCam').disabled = false;
+        document.getElementById('stopAdminCam').disabled = true;
+        msg.textContent = 'Camera stopped';
+      };
+
+      document.getElementById('stopSessionBtn').onclick = async () => {
+        const code = document.getElementById('stopSessionCode').value;
+        const msg = document.getElementById('stopSessionMsg');
+        msg.textContent = '...';
+        try {
+          const r = await post('/admin/sessions/stop', { code });
+          msg.textContent = 'Stopped session id ' + r.id;
+        } catch (e) { msg.textContent = e.message; }
+      };
+
+      document.getElementById('createStudentBtn').onclick = async () => {
+        const email = document.getElementById('studentEmail').value;
+        const full_name = document.getElementById('studentName').value;
+        const res = await fetch(`/admin/students/create?email=${encodeURIComponent(email)}&full_name=${encodeURIComponent(full_name)}`, { method: 'POST' });
+        const json = await res.json();
+        document.getElementById('studentsList').textContent = JSON.stringify(json, null, 2);
+      };
+      document.getElementById('listStudentsBtn').onclick = async () => {
+        const res = await fetch('/admin/students/list');
+        const json = await res.json();
+        document.getElementById('studentsList').textContent = JSON.stringify(json, null, 2);
+      };
+
+      document.getElementById('listSessionsBtn').onclick = async () => {
+        const class_code = document.getElementById('filterClassCode').value;
+        const url = class_code ? `/admin/sessions/active?class_code=${encodeURIComponent(class_code)}` : '/admin/sessions/active';
+        const res = await fetch(url);
+        const json = await res.json();
+        document.getElementById('activeSessions').textContent = JSON.stringify(json, null, 2);
+      };
+
+      document.getElementById('loadSummaryBtn').onclick = async () => {
+        const class_code = document.getElementById('summaryClassCode').value;
+        const res = await fetch(`/stats/admin/class-attendance?class_code=${encodeURIComponent(class_code)}`);
+        const json = await res.json();
+        document.getElementById('classSummary').textContent = JSON.stringify(json, null, 2);
+      };
+    </script>
+  </body>
+</html>
